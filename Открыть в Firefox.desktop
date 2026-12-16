@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Нихонго за 90 дней
+Comment=Приложение для изучения японского (Minna no Nihongo I)
+Exec=firefox "/home/abumurasaki/Claude Code/Японский за 3 месяца/app/index.html"
+Icon=/home/abumurasaki/Claude Code/Японский за 3 месяца/app/icon.svg
+Terminal=false
+Categories=Education;
