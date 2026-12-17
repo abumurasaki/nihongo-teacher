@@ -244,9 +244,14 @@ const head = (big, title, sub, right = "") => `<div class="head"><span class="bi
 function viewToday(arg) {
   const cur = dayNo(), d = +arg || cur, P = PLAN[d - 1];
   const due = dueIds().length, nw = Math.min(newIds().length, newLeft());
-  const week = [...Array(7)].map((_, i) => { const day = addDays(TODAY, i - 6); const r = S.log[day]?.rev || 0; return `<i class="${r >= 60 ? "l3" : r >= 25 ? "l2" : r ? "l1" : ""}" title="${day}: ${r} повторений"></i>`; }).join("");
-  let streak = 0; for (let i = 0; S.log[addDays(TODAY, -i)]?.rev; i++) streak++;
-  const learned = Object.values(S.srs).filter(c => c.reps >= 2).length, total = Object.keys(S.srs).length;
+  // Активность дня — любая учёба: повторения, новые карточки, раунды тренажёра, отмеченные задачи
+  const act = day => { const l = S.log[day] || {}; return (l.rev || 0) + (l.new || 0) + (l.quiz || 0) * 20 + (l.tasks || 0) * 10; };
+  const week = [...Array(7)].map((_, i) => { const day = addDays(TODAY, i - 6), l = S.log[day] || {}, r = act(day);
+    return `<i class="${r >= 60 ? "l3" : r >= 25 ? "l2" : r ? "l1" : ""}${i === 6 ? " today" : ""}" title="${new Date(day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}: повторений ${l.rev || 0}, новых ${l.new || 0}, раундов ${l.quiz || 0}"></i>`; }).join("");
+  // Серия не обрывается, пока сегодня ещё не занимались: считаем от вчера
+  let streak = 0; for (let i = act(TODAY) ? 0 : 1; act(addDays(TODAY, -i)); i++) streak++;
+  const cardsAll = Object.values(S.srs), total = cardsAll.length;
+  const learned = cardsAll.filter(c => c.reps >= 2).length, started = cardsAll.filter(c => c.reps === 1).length;
   const doneDays = PLAN.filter(p => p.tasks.every((_, i) => S.done[`${p.d}:${i}`])).length;
   const cells = PLAN.map(p => `<a href="#/today/${p.d}" class="${p.kind === "k" ? "k" : p.kind === "r" || p.kind === "f" ? "r" : ""} ${p.tasks.every((_, i) => S.done[`${p.d}:${i}`]) ? "done" : ""} ${p.d === cur ? "cur" : ""}" title="День ${p.d}: ${esc(p.title)}" aria-label="День ${p.d}"></a>`).join("");
   return head("今日", "Сегодня", `${new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" })}`) + `
@@ -263,8 +268,9 @@ function viewToday(arg) {
         <div class="due-stamp ${due + nw ? "" : "zero"}">${due + nw || "✓"}</div>
         <div class="muted" style="font-size:13px">${due} повторить · ${nw} новых</div>
         <a class="btn pri" style="margin-top:10px;display:inline-block" href="#/cards">Начать повторение</a></div>
-      <div class="side-stat"><h3>Последние 7 дней · серия ${streak} дн.</h3><div class="week">${week}</div></div>
+      <div class="side-stat"><h3>Последние 7 дней · серия ${streak} ${plural(streak, "день", "дня", "дней")}</h3><div class="week">${week}</div></div>
       <div class="side-stat"><h3>Выучено карточек</h3><div style="font-size:22px">${learned} <span class="muted" style="font-size:14px">из ${total} добавленных</span></div>
+        ${started ? `<div class="muted" style="font-size:13px;margin-top:2px">ещё ${started} — видели один раз; карточка считается выученной после второго верного ответа в другой день</div>` : ""}
         <div class="bar" style="margin-top:8px"><i style="width:${total ? learned / total * 100 : 0}%"></i></div></div>
     </aside>
   </div>
@@ -275,7 +281,9 @@ function viewToday(arg) {
 function afterToday() {
   $$("[data-task]").forEach(cb => cb.addEventListener("change", () => {
     const d = +cb.dataset.task.split(":")[0];
-    S.done[cb.dataset.task] = cb.checked; save();
+    S.done[cb.dataset.task] = cb.checked;
+    if (cb.checked) { const l = logToday(); l.tasks = (l.tasks || 0) + 1; }
+    save();
     // Закрыли день, открытый как «сегодня», — остаёмся на нём, чтобы увидеть отметку; дальше ведёт кнопка следующего дня
     if (!location.hash.split("/")[2] && location.hash.startsWith("#/today")) { history.replaceState(null, "", `#/today/${d}`); lastHash = location.hash; }
     if (cb.checked && dayDone(d)) toast(`День ${d} выполнен`);
