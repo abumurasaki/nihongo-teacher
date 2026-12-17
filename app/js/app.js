@@ -126,6 +126,8 @@ const mnemOf = (id, w) => S.my[id] || w.mnemonic || "";
 /* ---------- Подсказка ---------- */
 const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
 function tipHTML(el) {
+  // Простая подсказка вместо title: системные подсказки Firefox на Linux иногда рисуются пустой рамкой
+  if (el.dataset.hint) return `<div class="tr" style="font-size:14px">${esc(el.dataset.hint)}</div>`;
   if (el.dataset.k) {
     const e = DICT.get(el.dataset.k); if (!e) return "";
     const w = e.w;
@@ -152,7 +154,7 @@ function showTip(el) {
   if (y + tr.height > innerHeight - 8) y = r.top - tr.height - 8;
   tip.style.left = x + "px"; tip.style.top = y + "px";
 }
-const TIP_SEL = ".w-tip,.term,.kt";
+const TIP_SEL = ".w-tip,.term,.kt,[data-hint]";
 document.addEventListener("mouseover", e => { const el = e.target.closest(TIP_SEL); if (el) showTip(el); });
 document.addEventListener("mouseout", e => { if (e.target.closest(TIP_SEL)) tip.hidden = true; });
 document.addEventListener("focusin", e => { const el = e.target.closest(TIP_SEL); if (el) showTip(el); });
@@ -247,13 +249,13 @@ function viewToday(arg) {
   // Активность дня — любая учёба: повторения, новые карточки, раунды тренажёра, отмеченные задачи
   const act = day => { const l = S.log[day] || {}; return (l.rev || 0) + (l.new || 0) + (l.quiz || 0) * 20 + (l.tasks || 0) * 10; };
   const week = [...Array(7)].map((_, i) => { const day = addDays(TODAY, i - 6), l = S.log[day] || {}, r = act(day);
-    return `<i class="${r >= 60 ? "l3" : r >= 25 ? "l2" : r ? "l1" : ""}${i === 6 ? " today" : ""}" title="${new Date(day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}: повторений ${l.rev || 0}, новых ${l.new || 0}, раундов ${l.quiz || 0}"></i>`; }).join("");
+    return `<i class="${r >= 60 ? "l3" : r >= 25 ? "l2" : r ? "l1" : ""}${i === 6 ? " today" : ""}" data-hint="${new Date(day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}: повторений ${l.rev || 0}, новых ${l.new || 0}, раундов ${l.quiz || 0}"></i>`; }).join("");
   // Серия не обрывается, пока сегодня ещё не занимались: считаем от вчера
   let streak = 0; for (let i = act(TODAY) ? 0 : 1; act(addDays(TODAY, -i)); i++) streak++;
   const cardsAll = Object.values(S.srs), total = cardsAll.length;
   const learned = cardsAll.filter(c => c.reps >= 2).length, started = cardsAll.filter(c => c.reps === 1).length;
   const doneDays = PLAN.filter(p => p.tasks.every((_, i) => S.done[`${p.d}:${i}`])).length;
-  const cells = PLAN.map(p => `<a href="#/today/${p.d}" class="${p.kind === "k" ? "k" : p.kind === "r" || p.kind === "f" ? "r" : ""} ${p.tasks.every((_, i) => S.done[`${p.d}:${i}`]) ? "done" : ""} ${p.d === cur ? "cur" : ""}" title="День ${p.d}: ${esc(p.title)}" aria-label="День ${p.d}"></a>`).join("");
+  const cells = PLAN.map(p => `<a href="#/today/${p.d}" class="${p.kind === "k" ? "k" : p.kind === "r" || p.kind === "f" ? "r" : ""} ${p.tasks.every((_, i) => S.done[`${p.d}:${i}`]) ? "done" : ""} ${p.d === cur ? "cur" : ""}" data-hint="День ${p.d}: ${esc(p.title)}" aria-label="День ${p.d}: ${esc(p.title)}"></a>`).join("");
   return head("今日", "Сегодня", `${new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" })}`) + `
   <div class="today">
     <section class="day-page" aria-label="План дня">
@@ -421,7 +423,7 @@ function viewQuiz(dayArg) {
     <div class="seg" role="group" aria-label="Азбука">${[["h", "Хирагана"], ["k", "Катакана"], ["hk", "Обе"]].map(([v, t]) => `<button data-qs="${v}" class="${Q.script === v ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="seg" role="group" aria-label="Режим">${[["k2r", "Знак → чтение"], ["r2k", "Чтение → знак"]].map(([v, t]) => `<button data-qm="${v}" class="${Q.mode === v ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="seg" role="group" aria-label="Набор">${[["base", "Основные"], ["dakuten", "Звонкие"], ["yoon", "Сочетания"]].map(([v, t]) => `<button data-qt="${v}" class="${Q.types.includes(v) ? "on" : ""}" aria-pressed="${Q.types.includes(v)}">${t}</button>`).join("")}</div>
-    ${Q.only ? `<span class="qonly">${esc(Q.onlyLabel)} <button class="icon-btn" id="qall" title="Тренировать все знаки">все знаки ×</button></span>` : ""}</div>`;
+    ${Q.only ? `<span class="qonly">${esc(Q.onlyLabel)} <button class="icon-btn" id="qall" data-hint="Тренировать все знаки">все знаки ×</button></span>` : ""}</div>`;
   const pr = Q.preset, prDone = pr ? (S.quizDone?.[pr.key] || 0) : 0;
   const presetBar = pr ? `<div class="qpreset">План, день ${pr.day}: ${esc(pr.title)} · засчитано раундов <b>${Math.min(prDone, pr.rounds)} из ${pr.rounds}</b>${pr.min ? ` (нужно от ${pr.min} %)` : ""}${S.done[pr.key] ? " · выполнено ✓" : ""}</div>` : "";
   if (!Q.round) return ctl + `<div class="empty">Выберите хотя бы один набор знаков.</div>`;
@@ -496,7 +498,7 @@ function wordRows(arr, n, p) {
       <div class="w jp">${ruby(w)}${S.settings.romaji && w.ro ? `<small>${esc(w.ro)}</small>` : ""}</div>
       <div class="t">${esc(w.ru)}${pos ? `<span class="pos">${pos}</span>` : ""}${w.dict ? `<div class="muted jp" style="font-size:13px">словарная: ${esc(w.dict)}</div>` : ""}</div>
       <div class="m ${my ? "mine" : ""}">${ruText(m)}</div>
-      <button class="icon-btn" data-edit="${id}" aria-label="Своя ассоциация" title="Написать свою ассоциацию"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.8 4.2l3 3L7.3 15.7 3.8 16.2l.5-3.5z"/></svg></button></div>`;
+      <button class="icon-btn" data-edit="${id}" aria-label="Своя ассоциация" data-hint="Написать свою ассоциацию"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.8 4.2l3 3L7.3 15.7 3.8 16.2l.5-3.5z"/></svg></button></div>`;
   }).join("");
 }
 function viewLesson(n, tab = "words") {
@@ -763,7 +765,7 @@ function crumbsHTML(sec, a, b) {
       c.push(`<a href="#/today">Сегодня</a>`, crumbMenu(`День ${d}`, PLAN.map(p => [`#/today/${p.d}`, `День ${p.d}${p.d === cur ? " (сегодня)" : ""}`, esc(p.title)]), `#/today/${d}`, "День плана"));
     }
   }
-  if (origin && sec !== "today") c.unshift(`<a href="${origin.href}" class="corigin" title="Вернуться к плану">← ${esc(origin.label)}</a>`);
+  if (origin && sec !== "today") c.unshift(`<a href="${origin.href}" class="corigin" data-hint="Вернуться к плану">← ${esc(origin.label)}</a>`);
   return `<nav class="crumbs noprint" id="crumbs" aria-label="Вы здесь">${c.join(sep)}${next ? `<a class="cnext" href="${next[0]}">Дальше: ${esc(next[1])} →</a>` : ""}</nav>`;
 }
 document.addEventListener("click", e => {
