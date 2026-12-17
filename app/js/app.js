@@ -249,7 +249,7 @@ function viewToday(arg) {
   // Активность дня — любая учёба: повторения, новые карточки, раунды тренажёра, отмеченные задачи
   const act = day => { const l = S.log[day] || {}; return (l.rev || 0) + (l.new || 0) + (l.quiz || 0) * 20 + (l.tasks || 0) * 10; };
   const week = [...Array(7)].map((_, i) => { const day = addDays(TODAY, i - 6), l = S.log[day] || {}, r = act(day);
-    return `<i class="${r >= 60 ? "l3" : r >= 25 ? "l2" : r ? "l1" : ""}${i === 6 ? " today" : ""}" data-hint="${new Date(day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}: повторений ${l.rev || 0}, новых ${l.new || 0}, раундов ${l.quiz || 0}"></i>`; }).join("");
+    return `<i class="${r >= 60 ? "l3" : r >= 25 ? "l2" : r ? "l1" : ""}${i === 6 ? " now" : ""}" data-hint="${new Date(day).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}: повторений ${l.rev || 0}, новых ${l.new || 0}, раундов ${l.quiz || 0}"></i>`; }).join("");
   // Серия не обрывается, пока сегодня ещё не занимались: считаем от вчера
   let streak = 0; for (let i = act(TODAY) ? 0 : 1; act(addDays(TODAY, -i)); i++) streak++;
   const cardsAll = Object.values(S.srs), total = cardsAll.length;

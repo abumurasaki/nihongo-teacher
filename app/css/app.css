@@ -104,7 +104,7 @@ main{padding:36px clamp(16px,4vw,56px) 80px;max-width:1080px;width:100%;min-widt
 .due-stamp.zero{border-color:var(--matcha);color:var(--matcha)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
 .week i{height:22px;border-radius:3px;background:var(--grid-2)}
-.week i.today{outline:2px solid var(--ai-2);outline-offset:1px}
+.week i.now{outline:2px solid var(--ai-2);outline-offset:1px}
 .week i.l1{background:#C7D9BC}.week i.l2{background:#8FB377}.week i.l3{background:var(--matcha)}
 .plan-strip{margin-top:22px}
 .plan-strip .cells{display:grid;grid-template-columns:repeat(30,1fr);gap:3px}
