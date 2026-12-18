@@ -381,9 +381,12 @@ function newRound(practiceList) {
 }
 function makeQuestion() {
   const R = Q.round, x = R.qs[R.i], pool = quizPool();
-  const conf = (x.confuse || []).map(k => pool.find(p => p.k === k)).filter(Boolean);
+  // Варианты с одинаковым чтением в один вопрос не ставим: ず и づ — оба «zu», じ и ぢ — оба «ji», あ и ア — оба «a»
+  const conf = (x.confuse || []).map(k => pool.find(p => p.k === k)).filter(p => p && p.ro !== x.ro);
   const others = pool.filter(p => p.k !== x.k && !conf.includes(p) && p.ro !== x.ro).sort(() => Math.random() - .5);
-  const opts = [x, ...conf.slice(0, 2), ...others].slice(0, 4).sort(() => Math.random() - .5);
+  const opts = [], seen = new Set();
+  for (const p of [x, ...conf.slice(0, 2), ...others]) { if (opts.length === 4) break; if (!seen.has(p.ro)) { seen.add(p.ro); opts.push(p); } }
+  opts.sort(() => Math.random() - .5);
   Q.cur = { x, opts }; Q.answered = false;
 }
 // Задачи плана с тренажёром задают настройки и число раундов
@@ -464,7 +467,7 @@ function afterQuiz() {
 function answerQuiz(k) {
   if (!Q.cur) return;
   if (Q.answered) return quizNext();
-  Q.answered = true; const x = Q.cur.x, ok = k === x.k, R = Q.round;
+  Q.answered = true; const x = Q.cur.x, ok = k === x.k || Q.cur.opts.find(o => o.k === k)?.ro === x.ro, R = Q.round;
   const st = (S.kana[x.k] ||= { ok: 0, bad: 0 }); ok ? st.ok++ : st.bad++;
   if (!ok) { const w = (S.kana[k] ||= { ok: 0, bad: 0 }); w.bad += .5; R.wrong.push(x); } else R.ok++;
   save();
