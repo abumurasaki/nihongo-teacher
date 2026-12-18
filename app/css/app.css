@@ -337,3 +337,47 @@ ruby rt{font-size:.5em;color:var(--ink-3)}
 .rules-cap{font-size:15px;font-weight:600;color:var(--ink-2);margin:4px 0 10px}
 .rules + .rules-cap{margin-top:28px}
 .sheet.rule-hl{border-color:var(--ai);box-shadow:inset 3px 0 0 var(--ai)}
+
+/* ---------- Заметки ---------- */
+.crumbs .cright{margin-left:auto;display:flex;align-items:center;gap:8px}
+.crumbs .cright .cnext{margin-left:0}
+.cnote{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--grid);background:var(--sheet);color:var(--ai);border-radius:var(--r-s);padding:3px 10px;font-size:14px;cursor:pointer;transition:border-color .15s,transform .12s}
+.cnote:hover{border-color:var(--ai-2)}
+.cnote:active{transform:scale(.97)}
+.cnote b{background:var(--ai);color:#fff;border-radius:9px;padding:0 6px;font-size:12px;font-weight:600}
+.note-input{width:100%;border:1px solid var(--grid);border-radius:var(--r-s);padding:10px 12px;background:var(--sheet);font-family:var(--read);font-size:15px;line-height:1.5;resize:vertical}
+.note-input:focus{outline:2px solid var(--ai-2);outline-offset:0;border-color:var(--ai-2)}
+.note-lbl{display:block;font-weight:600;margin-bottom:8px}
+.note-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.note-new{margin-bottom:22px}
+.note-search{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.note-search input{flex:1;max-width:420px;border:1px solid var(--grid);border-radius:var(--r-s);padding:8px 12px;background:var(--sheet)}
+.note-group{margin-bottom:24px}
+.note-group h2{font-size:16px;margin:0 0 8px}
+.note-group h2 a{color:var(--ink);text-decoration:none}
+.note-group h2 a:hover{color:var(--ai)}
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.note{background:var(--sheet);border:1px solid var(--grid-2);border-left:3px solid var(--ai-2);border-radius:var(--r-s);padding:10px 14px}
+.note-text{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--read);font-size:15px;line-height:1.55}
+.note-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px;font-size:13px;color:var(--ink-3)}
+.note-meta a{color:var(--ai)}
+.note-meta .note-acts{margin:0 0 0 auto;gap:12px}
+.linkbtn{border:0;background:none;padding:2px 0;color:var(--ai);cursor:pointer;font-size:13px}
+.linkbtn:hover{text-decoration:underline}
+.linkbtn.danger{color:var(--shu)}
+.toast .linkbtn{color:#fff;font-weight:600;text-decoration:underline;margin-left:8px;font-size:inherit}
+.note-drawer{position:fixed;top:0;right:0;bottom:0;z-index:60;width:min(400px,100vw);background:var(--paper);border-left:1px solid var(--grid);box-shadow:-12px 0 32px rgba(27,35,51,.12);padding:16px 18px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.note-drawer[hidden]{display:none}
+.note-drawer .notes{margin-top:16px}
+.nd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.nd-head span{display:block;color:var(--ink-3);font-size:13px;margin-top:2px}
+.nd-head .icon-btn{font-size:22px;line-height:1}
+.nd-all{margin-top:16px;color:var(--ai);font-size:14px}
+@media (max-width:760px){
+  .cnote{min-height:40px;padding:0 10px}
+  .crumbs .cright{position:sticky;right:0;background:var(--paper);padding-left:8px;box-shadow:-10px 0 8px -4px var(--paper)}
+  .note-drawer{top:auto;max-height:80vh;width:100vw;border-left:0;border-top:1px solid var(--grid);border-radius:14px 14px 0 0;bottom:0;box-shadow:0 -12px 32px rgba(27,35,51,.16);padding-bottom:84px}
+  .note-meta .note-acts{margin-left:0;width:100%}
+  .linkbtn{min-height:44px;padding:0 4px}
+}
+@media print{.note-drawer{display:none}}

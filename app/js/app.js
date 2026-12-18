@@ -17,10 +17,11 @@ const diffDays = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + 
 
 /* ---------- Состояние ---------- */
 const KEY = "jp90";
-const DEF = () => ({ v: 1, start: TODAY, settings: { newPerDay: 15, romaji: true, dir: "jp", furigana: true }, srs: {}, my: {}, log: {}, done: {}, kana: {} });
+const DEF = () => ({ v: 1, start: TODAY, settings: { newPerDay: 15, romaji: true, dir: "jp", furigana: true }, srs: {}, my: {}, log: {}, done: {}, kana: {}, notes: [] });
 let S;
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || "{}")); S.settings = Object.assign(DEF().settings, S.settings); }
 catch { S = DEF(); }
+if (!Array.isArray(S.notes)) S.notes = [];
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const logToday = () => (S.log[TODAY] ||= { rev: 0, new: 0 });
 
@@ -235,7 +236,7 @@ function gradeCard(id, q) {
 const ivLabel = d => d === 0 ? "<10 мин" : d === 1 ? "1 день" : d < 5 ? `${d} дня` : d < 30 ? `${d} дн.` : `${Math.round(d / 30)} мес.`;
 
 /* ---------- Навигация ---------- */
-const NAV = [["today", "今", "Сегодня"], ["kana", "あ", "Кана"], ["lessons", "課", "Уроки"], ["cards", "札", "Карточки"], ["builder", "文", "Конструктор", "Фразы"], ["cheats", "表", "Шпаргалки"], ["settings", "設", "Настройки"]];
+const NAV = [["today", "今", "Сегодня"], ["kana", "あ", "Кана"], ["lessons", "課", "Уроки"], ["cards", "札", "Карточки"], ["builder", "文", "Конструктор", "Фразы"], ["cheats", "表", "Шпаргалки", "Шпоры"], ["notes", "記", "Заметки"], ["settings", "設", "Настройки", "Опции"]];
 function renderNav(sec) {
   const due = dueIds().length + Math.min(newIds().length, newLeft());
   $("#nav").innerHTML = NAV.map(([id, k, t, short]) => `<a href="#/${id}" class="${sec === id ? "on" : ""}" ${sec === id ? 'aria-current="page"' : ""} aria-label="${t}"><span class="k jp" aria-hidden="true">${k}</span><span class="lbl" data-short="${short || t}">${t}${id === "cards" && due ? `<span class="badge">${due}</span>` : ""}</span></a>`).join("");
@@ -760,13 +761,14 @@ function crumbsHTML(sec, a, b) {
     }
     case "cheats": c.push(`<span class="ccur">Шпаргалки</span>`, crumbMenu("Перейти к листу", CHEAT_SECTIONS.map((t, i) => [`scroll:${i}`, t]), "", "Лист шпаргалки")); break;
     case "settings": c.push(`<span class="ccur">Настройки</span>`); break;
+    case "notes": c.push(`<span class="ccur">Заметки</span>`); break;
     default: {
       const cur = dayNo(), d = +a || cur, P = PLAN[d - 1];
       c.push(`<a href="#/today">Сегодня</a>`, crumbMenu(`День ${d}`, PLAN.map(p => [`#/today/${p.d}`, `День ${p.d}${p.d === cur ? " (сегодня)" : ""}`, esc(p.title)]), `#/today/${d}`, "День плана"));
     }
   }
   if (origin && sec !== "today") c.unshift(`<a href="${origin.href}" class="corigin" data-hint="Вернуться к плану">← ${esc(origin.label)}</a>`);
-  return `<nav class="crumbs noprint" id="crumbs" aria-label="Вы здесь">${c.join(sep)}${next ? `<a class="cnext" href="${next[0]}">Дальше: ${esc(next[1])} →</a>` : ""}</nav>`;
+  return `<nav class="crumbs noprint" id="crumbs" aria-label="Вы здесь">${c.join(sep)}<span class="cright">${next ? `<a class="cnext" href="${next[0]}">Дальше: ${esc(next[1])} →</a>` : ""}${noteBtnHTML()}</span></nav>`;
 }
 document.addEventListener("click", e => {
   $$("details.cmenu[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".cmenu-list a,.cmenu-list button")) d.open = false; });
@@ -774,6 +776,111 @@ document.addEventListener("click", e => {
   if (sc) { const h = $$(".cheat h2")[+sc.dataset.scroll]; if (h) h.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $$("details.cmenu[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
+
+
+/* ---------- Заметки ---------- */
+// К чему относится заметка: определяется по открытой странице
+function pageCtx(hash = location.hash) {
+  const [sec = "today", a, b] = hash.replace(/^#\/?/, "").split("/");
+  const lesson = n => MNN[n] ? { key: `lesson:${n}`, label: `Урок ${n} «${MNN[n].title}»`, href: `#/lesson/${n}/words` } : null;
+  switch (sec) {
+    case "lesson": return lesson(+a);
+    case "builder": return +a ? lesson(+a) : { key: "builder", label: "Конструктор фраз", href: "#/builder" };
+    case "kana": {
+      if ((a || "table") === "table") return (b || "h") === "k" ? { key: "kana:k", label: "Катакана", href: "#/kana/table/k" } : { key: "kana:h", label: "Хирагана", href: "#/kana/table/h" };
+      return a === "quiz" ? { key: "kana:quiz", label: "Тренажёр каны", href: "#/kana/quiz" } : { key: "kana:rules", label: "Правила каны", href: "#/kana/rules" };
+    }
+    case "cards": { const id = sess?.q?.[0]; if (id && /^[wx]:/.test(id)) return lesson(+id.split(":")[1]); return { key: "cards", label: "Карточки", href: "#/cards" }; }
+    case "cheats": return { key: "cheats", label: "Шпаргалки", href: "#/cheats" };
+    case "notes": case "settings": return null;
+    default: { const d = +a || dayNo(); return { key: `day:${d}`, label: `День ${d}`, href: `#/today/${d}` }; }
+  }
+}
+const noteDate = t => new Date(t).toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) + ", " + new Date(t).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+function addNote(text, ctx) {
+  text = text.trim(); if (!text) return false;
+  const now = Date.now();
+  S.notes.unshift({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), text, ctx: ctx ? { key: ctx.key, label: ctx.label, href: ctx.href } : null, created: now, updated: now });
+  save(); return true;
+}
+function noteHTML(n, opts = {}) {
+  if (opts.editing === n.id) return `<li class="note editing" data-note="${n.id}"><textarea class="note-input" aria-label="Текст заметки" rows="4">${esc(n.text)}</textarea>
+    <div class="note-acts"><button class="btn pri" data-note-save="${n.id}">Сохранить</button><button class="btn" data-note-cancel>Отмена</button></div></li>`;
+  return `<li class="note" data-note="${n.id}"><div class="note-text">${esc(n.text)}</div>
+    <div class="note-meta">${!opts.hideCtx && n.ctx ? `<a href="${n.ctx.href}">${esc(n.ctx.label)}</a>` : ""}<span>${noteDate(n.updated)}${n.updated !== n.created ? " · изменена" : ""}</span>
+    <span class="note-acts"><button class="linkbtn" data-note-edit="${n.id}">Изменить</button><button class="linkbtn danger" data-note-del="${n.id}">Удалить</button></span></div></li>`;
+}
+let noteEditing = null, noteQuery = "";
+function bindNoteList(root, rerender) {
+  $$("[data-note-edit]", root).forEach(b => b.onclick = () => { noteEditing = b.dataset.noteEdit; rerender(); const t = $(`[data-note="${noteEditing}"] textarea`, root); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
+  $$("[data-note-cancel]", root).forEach(b => b.onclick = () => { noteEditing = null; rerender(); });
+  $$("[data-note-save]", root).forEach(b => b.onclick = () => {
+    const n = S.notes.find(x => x.id === b.dataset.noteSave), v = $(`[data-note="${n.id}"] textarea`, root).value.trim();
+    if (!v) return toast("Заметка пустая — чтобы убрать её, нажмите «Удалить»");
+    if (v !== n.text) { n.text = v; n.updated = Date.now(); save(); }
+    noteEditing = null; rerender(); toast("Заметка сохранена");
+  });
+  $$("[data-note-del]", root).forEach(b => b.onclick = () => {
+    const i = S.notes.findIndex(x => x.id === b.dataset.noteDel); if (i < 0) return;
+    const [gone] = S.notes.splice(i, 1); save(); rerender();
+    undoToast("Заметка удалена", () => { S.notes.splice(i, 0, gone); save(); rerender(); });
+  });
+  $$(".note textarea", root).forEach(t => t.onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $(`[data-note-save]`, t.closest(".note")).click(); } if (e.key === "Escape") { e.stopPropagation(); noteEditing = null; rerender(); } });
+}
+function undoToast(msg, undo) {
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+  t.innerHTML = `${esc(msg)} <button class="linkbtn">Вернуть</button>`;
+  t.querySelector("button").onclick = () => { undo(); t.remove(); };
+  document.body.appendChild(t); setTimeout(() => t.remove(), 6000);
+}
+
+// Раздел «Заметки»
+function viewNotes() {
+  const q = noteQuery.trim().toLowerCase();
+  const list = S.notes.filter(n => !q || n.text.toLowerCase().includes(q) || (n.ctx?.label || "").toLowerCase().includes(q));
+  const groups = new Map();
+  list.forEach(n => { const k = n.ctx?.key || "_"; if (!groups.has(k)) groups.set(k, { label: n.ctx?.label || "Без привязки", href: n.ctx?.href, items: [] }); groups.get(k).items.push(n); });
+  return head("記", "Заметки", "") + `
+  <div class="sheet note-new"><label for="noteNew" class="note-lbl">Новая заметка</label>
+    <textarea id="noteNew" class="note-input" rows="3" placeholder="Что запомнить, что спросить, своя ассоциация…"></textarea>
+    <div class="note-acts"><button class="btn pri" id="noteAdd">Сохранить</button><span class="muted" style="font-size:13px">Ctrl+Enter. Заметку к уроку или знаку удобнее писать прямо там — кнопкой «Заметка» вверху страницы.</span></div></div>
+  ${S.notes.length ? `<div class="note-search"><input type="search" id="noteQ" value="${esc(noteQuery)}" placeholder="Поиск по заметкам" aria-label="Поиск по заметкам"><span class="muted">${list.length} из ${S.notes.length}</span></div>` : ""}
+  <div id="noteList">${[...groups.values()].map(g => `<section class="note-group"><h2>${g.href ? `<a href="${g.href}">${esc(g.label)}</a>` : esc(g.label)}</h2><ul class="notes">${g.items.map(n => noteHTML(n, { hideCtx: true, editing: noteEditing })).join("")}</ul></section>`).join("")
+    || (S.notes.length ? `<p class="muted">Ничего не нашлось.</p>` : "")}</div>`;
+}
+function afterNotes() {
+  const rerender = () => { const y = scrollY; route(); scrollTo(0, y); };
+  const add = () => { if (addNote($("#noteNew").value, null)) { noteQuery = ""; rerender(); toast("Заметка сохранена"); } else $("#noteNew").focus(); };
+  $("#noteAdd").onclick = add;
+  $("#noteNew").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } };
+  const qi = $("#noteQ"); if (qi) qi.oninput = () => { noteQuery = qi.value; const pos = qi.selectionStart; route(); const n = $("#noteQ"); n.focus(); n.setSelectionRange(pos, pos); };
+  bindNoteList($("#noteList"), rerender);
+}
+
+// Быстрая заметка: выезжающая панель с заметками к текущей странице
+const drawer = document.createElement("aside"); drawer.className = "note-drawer noprint"; drawer.hidden = true; drawer.setAttribute("aria-label", "Заметки к странице");
+document.body.appendChild(drawer);
+let drawerCtx = null;
+function renderDrawer() {
+  const ctx = drawerCtx, mine = S.notes.filter(n => n.ctx?.key === ctx.key);
+  drawer.innerHTML = `<div class="nd-head"><div><b>Заметки</b><span>${esc(ctx.label)}</span></div><button class="icon-btn" id="ndClose" aria-label="Закрыть">×</button></div>
+    <textarea id="ndText" class="note-input" rows="4" placeholder="Заметка к странице «${esc(ctx.label)}»"></textarea>
+    <div class="note-acts"><button class="btn pri" id="ndAdd">Сохранить</button><span class="muted" style="font-size:13px">Ctrl+Enter</span></div>
+    ${mine.length ? `<ul class="notes">${mine.map(n => noteHTML(n, { hideCtx: true, editing: noteEditing })).join("")}</ul>` : ""}
+    <a class="nd-all" href="#/notes">Все заметки (${S.notes.length}) →</a>`;
+  $("#ndClose", drawer).onclick = closeDrawer;
+  const add = () => { if (addNote($("#ndText", drawer).value, ctx)) { renderDrawer(); updateNoteBtn(); $("#ndText", drawer).focus(); toast("Заметка сохранена"); } };
+  $("#ndAdd", drawer).onclick = add;
+  $("#ndText", drawer).onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } };
+  bindNoteList(drawer, () => { renderDrawer(); updateNoteBtn(); });
+  $(".nd-all", drawer).onclick = closeDrawer;
+}
+function openDrawer() { drawerCtx = pageCtx(); if (!drawerCtx) return; noteEditing = null; renderDrawer(); drawer.hidden = false; document.body.classList.add("nd-open"); $("#ndText", drawer).focus(); }
+function closeDrawer() { if (drawer.hidden) return; drawer.hidden = true; document.body.classList.remove("nd-open"); noteEditing = null; const b = $("#noteBtn"); if (b) b.focus(); }
+const noteBtnHTML = () => { const ctx = pageCtx(); if (!ctx) return ""; const n = S.notes.filter(x => x.ctx?.key === ctx.key).length;
+  return `<button class="cnote" id="noteBtn" aria-label="Заметки к странице${n ? `: ${n}` : ""}"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5z"/><path d="M8 9h5M8 12h5"/></svg> Заметка${n ? ` <b>${n}</b>` : ""}</button>`; };
+function updateNoteBtn() { const b = $("#noteBtn"); if (b) b.outerHTML = noteBtnHTML(); const nb = $("#noteBtn"); if (nb) nb.onclick = openDrawer; }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !drawer.hidden && !e.target.closest(".note.editing")) closeDrawer(); });
 
 /* ---------- Роутер ---------- */
 function bindCommon(root = document) { $$("[data-say]", root).forEach(b => b.addEventListener("click", e => { e.stopPropagation(); speak(b.dataset.say); })); }
@@ -789,10 +896,13 @@ function route() {
     case "builder": html = viewBuilder(a); after = afterBuilder; break;
     case "cheats": html = viewCheats(); break;
     case "settings": html = viewSettings(); after = afterSettings; break;
+    case "notes": html = viewNotes(); after = afterNotes; break;
     default: html = viewToday(a); after = afterToday;
   }
   renderNav(sec === "lesson" ? "lessons" : sec);
   main.innerHTML = crumbsHTML(sec, a, b) + html; bindCommon(main); after();
+  const nb = $("#noteBtn"); if (nb) nb.onclick = openDrawer;
+  if (!drawer.hidden && pageCtx()?.key !== drawerCtx?.key) closeDrawer();
 }
 let lastHash = location.hash || "#/today";
 window.addEventListener("hashchange", () => {
